@@ -33,6 +33,7 @@ MMU - Model Metric Uncertainty
     metrics
     intervals
     estimators
+    delong
 
 .. toctree::
     :caption: Advanced
