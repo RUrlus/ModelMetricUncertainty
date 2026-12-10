@@ -26,37 +26,6 @@
 namespace mmu {
 namespace core {
 
-/* Compute the comparison tolerance for a classification threshold.
- *
- * The tolerance is `atol + rtol * |threshold|`.
- */
-template <typename T, isFloat<T> = true>
-inline T scaled_tolerance(
-    const T threshold,
-    const double rtol = 1e-05,
-    const double atol = 1e-8) {
-    return static_cast<T>(
-        atol + rtol * std::abs(static_cast<double>(threshold)));
-}
-
-/* Check if a is greater or equal to b taking into account floating point noise
- *
- * Returns true if a >= b - tolerance, i.e., a is not significantly less than b.
- *
- * Note that this function is asymmetric for the equality check as it uses
- * the scale of `b` to determine the tolerance.
- */
-template <typename T1, typename T2, isFloat<T1> = true, isFloat<T2> = true>
-inline bool greater_equal_tol(
-    const T1 a,
-    const T2 b,
-    const double rtol = 1e-05,
-    const double atol = 1e-8) {
-    const double delta = a - b;
-    const double scaled_tol = atol + rtol * std::abs(static_cast<double>(b));
-    return delta >= -scaled_tol;
-}
-
 namespace details {
 
 /* Accumulate a binary confusion matrix from two predicates. */
@@ -102,35 +71,27 @@ struct FloatLabelPositive {
     }
 };
 
-/* Predicate: a score is a positive prediction when it meets the threshold,
- * allowing for floating-point noise. Tolerance computed per comparison.
+/* Predicate: a score is a positive prediction when it meets the inclusive
+ * threshold, i.e. `score >= threshold`.
+ *
+ * The comparison is exact and performed in the dtype of the scores; the
+ * bindings cast the threshold to that dtype first. No tolerance is applied:
+ * thresholds are commonly the scores themselves (e.g. `auto_thresholds`) and
+ * any tolerance merges distinct, adjacent scores, which makes the counts
+ * disagree with the deployed decision rule and with a plain `scores >= t`.
  */
 template <typename T>
 struct ScoreAboveThreshold {
     T threshold;
-    inline bool operator()(const T v) const {
-        return greater_equal_tol(v, threshold);
-    }
-};
-
-/* Predicate: as above but with a pre-computed tolerance, hoisted out of the
- * loop (and, for the threshold sweeps, out of the parallel region).
- */
-template <typename T>
-struct ScoreAboveThresholdTol {
-    T threshold;
-    T scaled_tol;
-    inline bool operator()(const T v) const {
-        return v - threshold >= -scaled_tol;
-    }
+    inline bool operator()(const T v) const { return v >= threshold; }
 };
 
 }  // namespace details
 
 /* Fill binary predictions based on classifier scores and a threshold.
  *
- * Uses the same inclusive, tolerance-aware comparison as the confusion matrix
- * functions: yhat[i] = score[i] >= threshold - scaled_tol.
+ * Uses the same inclusive, exact comparison as the confusion matrix
+ * functions: yhat[i] = score[i] >= threshold.
  *
  * --- NOTE ---
  * - this function:
@@ -142,7 +103,6 @@ struct ScoreAboveThresholdTol {
  * - n_obs : number of observations in score and yhat
  * - score : classifier scores
  * - threshold : inclusive classification threshold
- * - scaled_tol : pre-computed tolerance, see `scaled_tolerance`
  * - yhat : allocated memory where the predictions will be written
  */
 template <typename T1, typename T2, isFloat<T1> = true>
@@ -150,9 +110,8 @@ inline void predictions(
     const int64_t n_obs,
     const T1* __restrict score,
     const T1 threshold,
-    const T1 scaled_tol,
     T2* __restrict const yhat) {
-    const details::ScoreAboveThresholdTol<T1> is_positive{threshold, scaled_tol};
+    const details::ScoreAboveThreshold<T1> is_positive{threshold};
     for (int64_t i = 0; i < n_obs; ++i) {
         yhat[i] = static_cast<T2>(is_positive(score[i]));
     }
@@ -257,50 +216,6 @@ inline void confusion_matrix(
         details::ScoreAboveThreshold<T2>{threshold});
 }
 
-/* Fill binary confusion matrix from integral labels and classifier scores,
- * with a pre-computed tolerance.
- *
- * --- Parameters ---
- * - threshold : inclusive classification threshold
- * - scaled_tol : pre-computed tolerance, see `scaled_tolerance`
- */
-template <typename T1, typename T2, isInt<T1> = true, isFloat<T2> = true>
-inline void confusion_matrix(
-    const int64_t n_obs,
-    const T1* __restrict y,
-    const T2* __restrict score,
-    const T2 threshold,
-    const T2 scaled_tol,
-    int64_t* __restrict const conf_mat) {
-    details::confusion_matrix_impl(
-        n_obs,
-        y,
-        score,
-        conf_mat,
-        details::IntLabelPositive<T1>{},
-        details::ScoreAboveThresholdTol<T2>{threshold, scaled_tol});
-}
-
-/* Fill binary confusion matrix from float labels and classifier scores,
- * with a pre-computed tolerance.
- */
-template <typename T1, typename T2, isFloat<T1> = true, isFloat<T2> = true>
-inline void confusion_matrix(
-    const int64_t n_obs,
-    const T1* __restrict y,
-    const T2* __restrict score,
-    const T2 threshold,
-    const T2 scaled_tol,
-    int64_t* __restrict const conf_mat) {
-    details::confusion_matrix_impl(
-        n_obs,
-        y,
-        score,
-        conf_mat,
-        details::FloatLabelPositive<T1>{},
-        details::ScoreAboveThresholdTol<T2>{threshold, scaled_tol});
-}
-
 // =============================================================================
 // Sort-based threshold sweep
 // =============================================================================
@@ -362,18 +277,13 @@ inline void confusion_matrix_from_sorted(
     const int64_t n_total_pos,
     const SortedScore<T2>* __restrict sorted,
     const T2 threshold,
-    const T2 scaled_tol,
     int64_t* __restrict const conf_mat) {
-    // An observation is predicted positive when
-    //     score - threshold >= -scaled_tol
-    // i.e. when score >= threshold - scaled_tol. `cutoff` is that bound, so
-    // the predicted-positive set is exactly the sorted suffix [idx, n_obs).
-    const T2 cutoff = threshold - scaled_tol;
-
+    // An observation is predicted positive when score >= threshold, so the
+    // predicted-positive set is exactly the sorted suffix [idx, n_obs).
     const auto it = std::lower_bound(
         sorted,
         sorted + n_obs,
-        cutoff,
+        threshold,
         [](const SortedScore<T2>& elem, const T2 value) {
             return elem.score < value;
         });
@@ -419,7 +329,6 @@ inline void confusion_matrix_thresholds_sorted(
             n_total_pos,
             sorted_ptr,
             threshold,
-            scaled_tolerance(threshold),
             conf_mat + (i * 4));
     }
 }

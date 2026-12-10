@@ -116,7 +116,6 @@ inline i64arr predictions(
             len,
             score_ptr + start,
             threshold,
-            core::scaled_tolerance(threshold),
             yhat_ptr + (t * n_obs) + start);
     }
     return yhat;
@@ -181,9 +180,7 @@ i64arr confusion_matrix(
 
     T1* y_ptr = npy::get_data(y);
     T2* score_ptr = npy::get_data<T2>(score);
-    const T2 scaled_tol = core::scaled_tolerance(threshold);
-    core::confusion_matrix<T1, T2>(
-        n_obs, y_ptr, score_ptr, threshold, scaled_tol, cm_ptr);
+    core::confusion_matrix<T1, T2>(n_obs, y_ptr, score_ptr, threshold, cm_ptr);
 
     return conf_mat;
 }
@@ -239,10 +236,9 @@ inline i64arr confusion_matrix_runs(
     // allocate confusion_matrix
     auto conf_mat = npy::allocate_n_confusion_matrices<int64_t>(n_runs);
     int64_t* const cm_ptr = npy::get_data(conf_mat);
-    const T2 scaled_tol = core::scaled_tolerance(threshold);
 
 #pragma omp parallel if (n_runs >= MMU_OMP_MIN_TASKS) \
-    shared(n_obs, n_runs, y_ptr, score_ptr, threshold, scaled_tol, cm_ptr)
+    shared(n_obs, n_runs, y_ptr, score_ptr, threshold, cm_ptr)
     {
 #pragma omp for schedule(static)
         for (int64_t i = 0; i < n_runs; i++) {
@@ -252,7 +248,6 @@ inline i64arr confusion_matrix_runs(
                 y_ptr + (i * n_obs),
                 score_ptr + (i * n_obs),
                 threshold,
-                scaled_tol,
                 cm_ptr + (i * 4));
         }
     }  // pragma omp parallel
@@ -400,13 +395,11 @@ inline i64arr confusion_matrix_thresholds(
 #pragma omp for schedule(static)
         for (int64_t i = 0; i < n_thresholds; i++) {
             // fill confusion matrix
-            const T2 scaled_tol = core::scaled_tolerance(threshold_ptr[i]);
             core::confusion_matrix<T1, T2>(
                 n_obs,
                 y_ptr,
                 score_ptr,
                 threshold_ptr[i],
-                scaled_tol,
                 cm_ptr + (i * 4));
         }
     }  // pragma omp parallel
@@ -485,13 +478,11 @@ inline i64arr confusion_matrix_runs_thresholds(
             int64_t* o_cm_ptr = cm_ptr + (r * cm_offset);
             for (int64_t i = 0; i < n_thresholds; i++) {
                 // fill confusion matrix
-                const T2 scaled_tol = core::scaled_tolerance(thresholds_ptr[i]);
                 core::confusion_matrix<T1, T2>(
                     o_n_obs,
                     o_y_ptr,
                     o_score_ptr,
                     thresholds_ptr[i],
-                    scaled_tol,
                     o_cm_ptr + (i * 4));
             }
         }
@@ -559,7 +550,6 @@ inline i64arr confusion_matrix_thresholds_runs(
         for (int64_t i = 0; i < n_thresholds; i++) {
             int64_t* o_cm_ptr = cm_ptr + (i * stride_out);
             T2 threshold = thresholds_ptr[i];
-            const T2 scaled_tol = core::scaled_tolerance(threshold);
             for (int64_t r = 0; r < n_runs; r++) {
                 int64_t run_offset = r * n_obs;
                 // fill confusion matrix
@@ -568,7 +558,6 @@ inline i64arr confusion_matrix_thresholds_runs(
                     y_ptr + run_offset,
                     score_ptr + run_offset,
                     threshold,
-                    scaled_tol,
                     o_cm_ptr + (r * 4));
             }
         }

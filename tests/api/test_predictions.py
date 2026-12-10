@@ -3,13 +3,9 @@ import pytest
 
 import mmu
 
-ATOL = 1e-8
-RTOL = 1e-5
-
 
 def _reference(scores, threshold):
-    tol = ATOL + RTOL * abs(threshold)
-    return (scores >= threshold - tol).astype(np.int64)
+    return (scores >= threshold).astype(np.int64)
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
@@ -27,11 +23,12 @@ def test_predictions_scalar_threshold(dtype, threshold):
     assert np.all(yhat[:3] == 1)
 
 
-@pytest.mark.parametrize("threshold", [-5.0, 0.5, 5.0])
-def test_predictions_within_tolerance_is_positive(threshold):
-    tol = ATOL + RTOL * abs(threshold)
-    scores = np.array([threshold - 0.5 * tol, threshold - 2.0 * tol])
-    assert np.array_equal(mmu.predictions(scores, threshold), [1, 0])
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("threshold", [-5.0, 0.0, 0.5, 5.0, 1e4])
+def test_predictions_comparison_is_exact(dtype, threshold):
+    t = dtype(threshold)
+    scores = np.array([t, np.nextafter(t, dtype(np.inf)), np.nextafter(t, dtype(-np.inf))], dtype=dtype)
+    assert np.array_equal(mmu.predictions(scores, threshold), [1, 1, 0])
 
 
 def test_predictions_consistent_with_confusion_matrix():

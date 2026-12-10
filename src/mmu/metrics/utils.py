@@ -71,3 +71,13 @@ def auto_thresholds(scores, max_steps=None, epsilon=None, seed=None):
     else:
         thresholds = scores[threshold_idxs]
     return thresholds
+
+
+def legacy_thresholds(thresholds, dtype):
+    """Reproduce mmu <= 0.2.3 counts with exact comparison.
+
+    `mmu.confusion_matrices_thresholds(y, s, legacy_thresholds(t, s.dtype))`
+    """
+    t = np.asarray(thresholds, dtype=dtype)  # cast to scores' dtype, like the core
+    tol = (1e-8 + 1e-5 * np.abs(t.astype(np.float64))).astype(dtype)
+    return t - tol
