@@ -26,15 +26,18 @@ def create_unaligned_array(dtype):
     return z
 
 
-def greater_equal_tol(a, b, return_dtype=np.int64):
-    """Check if a >= b, taking into account floating point noise.
+def greater_equal(a, b, return_dtype=np.int64):
+    """Check if a >= b exactly, mirroring the comparison of the extension.
+
+    `b` is cast to the dtype of `a` before comparing, as the extension casts
+    the threshold to the dtype of the scores.
 
     Parameters
     ----------
     a : np.ndarray[floating]
         array containing floating points to be checked against b
-    b : np.ndarray[floating]
-        array containing floating points to be checked against a
+    b : float, np.ndarray[floating]
+        threshold(s) to be checked against a
 
     Returns
     -------
@@ -42,7 +45,8 @@ def greater_equal_tol(a, b, return_dtype=np.int64):
         the greater equal values with dtype `return_dtype`
 
     """
-    return (np.isclose(a, b) | (a > b)).astype(return_dtype)
+    a = np.asarray(a)
+    return (a >= np.asarray(b, dtype=a.dtype)).astype(return_dtype)
 
 
 def generate_test_labels(
@@ -118,7 +122,7 @@ def compute_reference_metrics(y, yhat=None, proba=None, threshold=None, fill=1.0
             raise ValueError("``proba`` must not be None when yhat is None")
         if threshold is None:
             raise ValueError("``threshold`` must note be None when Proba is not None")
-        yhat = greater_equal_tol(proba, threshold)
+        yhat = greater_equal(proba, threshold)
 
     metrics = np.zeros(10, dtype=np.float64)
     prec, rec, f1, _ = skm.precision_recall_fscore_support(y, yhat, zero_division=fill)
