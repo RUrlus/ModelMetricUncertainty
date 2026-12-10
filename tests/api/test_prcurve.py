@@ -9,7 +9,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 
 import mmu
-from mmu.commons._testing import PRCU_skm, ROCCU_skm, generate_test_labels, greater_equal_tol
+from mmu.commons._testing import PRCU_skm, ROCCU_skm, generate_test_labels, greater_equal
 
 # covers weird matplotlib error on 310 windows runners:
 # FAILED tests/api/test_prpoint.py::test_PRMU_plot_integration[PrecisionRecallUncertainty] - _tkinter.TclError: Can't find a usable init.tcl in the following directories:
@@ -34,7 +34,7 @@ def test_MU_from_scores(curve_class, skm_func):
     np.random.seed(412)
     thresholds = np.linspace(1e-12, 1 - 1e-12, 200)
     proba, _, y = generate_test_labels(N=500)
-    yhat = greater_equal_tol(proba, thresholds[100])
+    yhat = greater_equal(proba, thresholds[100])
 
     sk_conf_mat = skm.confusion_matrix(y, yhat)
     err = curve_class.from_scores(y=y, scores=proba, thresholds=thresholds)
@@ -55,7 +55,7 @@ def test_MU_from_confusion_matrices(curve_class, skm_func):
     np.random.seed(412)
     thresholds = np.linspace(1e-12, 1 - 1e-12, 200)
     proba, _, y = generate_test_labels(N=500)
-    yhat = greater_equal_tol(proba, thresholds[100])
+    yhat = greater_equal(proba, thresholds[100])
 
     sk_conf_mat = skm.confusion_matrix(y, yhat)
     conf_mats = mmu.confusion_matrices_thresholds(y, proba, thresholds)
@@ -91,7 +91,7 @@ def test_MU_from_classifier(curve_class, skm_func):
     # predict probabilities, for the positive outcome only
     y_scores = model.predict_proba(X_test)[:, 1]
     thresholds = np.linspace(1e-12, 1 - 1e-12, 200)
-    yhat = greater_equal_tol(y_scores, thresholds[100])
+    yhat = greater_equal(y_scores, thresholds[100])
     sk_conf_mat = skm.confusion_matrix(y_test, yhat)
     err = curve_class.from_classifier(clf=model, X=X_test, y=y_test, thresholds=thresholds)
     assert err.conf_mats is not None

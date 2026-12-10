@@ -14,7 +14,7 @@ from sklearn.model_selection import train_test_split
 
 import mmu
 from mmu import PPNRCU, PPNRU
-from mmu.commons._testing import generate_test_labels, greater_equal_tol
+from mmu.commons._testing import generate_test_labels, greater_equal
 
 # =============================================================================
 # Helper Functions
@@ -188,7 +188,7 @@ class TestRecallPPNUncertainty:
         np.random.seed(412)
         proba, _, y = generate_test_labels(N=1000)
         threshold = 0.5
-        yhat = greater_equal_tol(proba, threshold)
+        yhat = greater_equal(proba, threshold)
 
         err = PPNRU.from_scores(y=y, scores=proba, threshold=threshold)
 
@@ -213,7 +213,7 @@ class TestRecallPPNUncertainty:
         np.random.seed(412)
         proba, _, y = generate_test_labels(N=1000, y_dtype=y_dtype, proba_dtype=proba_dtype)
         threshold = 0.5
-        yhat = greater_equal_tol(proba, threshold)
+        yhat = greater_equal(proba, threshold)
 
         err = PPNRU.from_scores(y=y, scores=proba, threshold=threshold)
 
@@ -264,7 +264,7 @@ class TestRecallPPNUncertainty:
 
         y_scores = model.predict_proba(X_test)[:, 1]
         threshold = 0.5
-        yhat = greater_equal_tol(y_scores, threshold)
+        yhat = greater_equal(y_scores, threshold)
 
         err = PPNRU.from_classifier(model, X_test, y_test, threshold=threshold)
 
@@ -380,7 +380,7 @@ class TestRecallPPNCurveUncertainty:
 
         # Verify metrics for a specific threshold
         idx = 25
-        yhat = greater_equal_tol(proba, thresholds[idx])
+        yhat = greater_equal(proba, thresholds[idx])
         recall, ppn = compute_ppn_recall(y, yhat)
 
         assert np.isclose(err.recall[idx], recall, rtol=1e-5)

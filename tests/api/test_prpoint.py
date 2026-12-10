@@ -11,7 +11,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 
 import mmu
-from mmu.commons._testing import PRCU_skm, ROCCU_skm, generate_test_labels, greater_equal_tol
+from mmu.commons._testing import PRCU_skm, ROCCU_skm, generate_test_labels, greater_equal
 
 # covers weird matplotlib error on 310 windows runners:
 # FAILED tests/api/test_prpoint.py::test_PRMU_plot_integration[PrecisionRecallUncertainty] - _tkinter.TclError: Can't find a usable init.tcl in the following directories:
@@ -33,7 +33,7 @@ def test_PRMU_from_scores(curve_class, skm_func):
     thresholds = np.random.uniform(1e-6, 1 - 1e-6, 10)
     for y_dtype, proba_dtype, threshold in itertools.product(Y_DTYPES, PROBA_DTYPES, thresholds):
         proba, _, y = generate_test_labels(N=1000, y_dtype=y_dtype, proba_dtype=proba_dtype)
-        yhat = greater_equal_tol(proba, threshold)
+        yhat = greater_equal(proba, threshold)
         sk_conf_mat = skm.confusion_matrix(y, yhat)
 
         err = curve_class.from_scores(y=y, scores=proba, threshold=threshold)
@@ -108,7 +108,7 @@ def test_PRMU_from_classifier(curve_class, skm_func):
     np.random.seed(2345)
     thresholds = np.random.uniform(1e-6, 1 - 1e-6, 10)
     for threshold in thresholds:
-        yhat = greater_equal_tol(y_scores, threshold)
+        yhat = greater_equal(y_scores, threshold)
         sk_conf_mat = skm.confusion_matrix(y_test, yhat)
 
         err = curve_class.from_classifier(model, X_test, y_test, threshold=threshold)
@@ -124,7 +124,7 @@ def test_PRMU_from_classifier(curve_class, skm_func):
 def test_PRMU_exceptions(curve_class, skm_func):
     """Test PRMU exceptions"""
     proba, _, y = generate_test_labels(N=1000)
-    yhat = greater_equal_tol(proba, 0.5)
+    yhat = greater_equal(proba, 0.5)
 
     err = curve_class.from_scores(y=y, scores=proba, threshold=0.5, n_bins=40)
     assert err.n_bins == 40
