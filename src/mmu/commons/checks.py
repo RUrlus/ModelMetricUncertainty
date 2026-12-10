@@ -32,7 +32,7 @@ def _check_threshold(threshold, name="threshold"):
     Classifier scores are not required to be probabilities -- the output of
     `decision_function`, logits and log-odds are all legitimate -- so no [0, 1]
     range constraint is imposed. Restricting the range here would reject
-    exactly the inputs whose handling was fixed in the tolerance computation.
+    exactly the inputs whose handling was fixed in the threshold comparison.
 
     Parameters
     ----------
