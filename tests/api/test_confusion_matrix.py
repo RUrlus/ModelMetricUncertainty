@@ -7,7 +7,7 @@ import numpy as np
 import mmu
 
 from mmu.commons._testing import generate_test_labels
-from mmu.commons._testing import greater_equal_tol
+from mmu.commons._testing import greater_equal
 import mmu.lib._mmu_core as _core
 
 Y_DTYPES = [
@@ -132,7 +132,7 @@ def test_confusion_matrix_proba():
             y_dtype=y_dtype,
             proba_dtype=proba_dtype
         )
-        yhat = greater_equal_tol(proba, threshold)
+        yhat = greater_equal(proba, threshold)
         sk_conf_mat = skm.confusion_matrix(y, yhat)
         conf_mat = mmu.confusion_matrix(
             y, scores=proba, threshold=threshold
@@ -148,7 +148,7 @@ def test_confusion_matrix_proba_shapes():
     y_shapes = [y, y[None, :], y[:, None]]
     proba_shapes = [proba, proba[None, :], proba[:, None]]
 
-    yhat = greater_equal_tol(proba, 0.5)
+    yhat = greater_equal(proba, 0.5)
     sk_conf_mat = skm.confusion_matrix(y, yhat)
 
     for y_, proba_ in itertools.product(y_shapes, proba_shapes):
@@ -204,7 +204,7 @@ def test_confusion_matrix_proba_order():
         proba[:, None].copy(order='F'),
     ]
 
-    yhat = greater_equal_tol(proba, 0.5)
+    yhat = greater_equal(proba, 0.5)
     sk_conf_mat = skm.confusion_matrix(y, yhat)
 
     for y_, proba_ in itertools.product(y_orders, proba_orders):
@@ -243,7 +243,7 @@ def test_confusion_matrix_scores_runs():
 
         sk_conf_mats = np.empty((4, 4), dtype=np.int64)
         for i in range(4):
-            yhat = greater_equal_tol(scores[:, i], 0.5, return_dtype=np.bool_)
+            yhat = greater_equal(scores[:, i], 0.5, return_dtype=np.bool_)
             sk_conf_mats[i, :] = skm.confusion_matrix(y[:, i], yhat).flatten()
         conf_mat = mmu.confusion_matrices(y, scores=scores, threshold=0.5)
         assert np.array_equal(conf_mat, sk_conf_mats), (
@@ -262,7 +262,7 @@ def test_confusion_matrices_thresholds():
 
         sk_conf_mats = np.empty((10, 4), dtype=np.int64)
         for i in range(10):
-            yhat = greater_equal_tol(scores, thresholds[i], return_dtype=np.bool_)
+            yhat = greater_equal(scores, thresholds[i], return_dtype=np.bool_)
             sk_conf_mats[i, :] = skm.confusion_matrix(y, yhat).flatten()
         conf_mat = mmu.confusion_matrices_thresholds(y, scores=scores, thresholds=thresholds)
         assert np.array_equal(conf_mat, sk_conf_mats), (

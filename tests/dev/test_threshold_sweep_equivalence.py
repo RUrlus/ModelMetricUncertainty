@@ -9,8 +9,8 @@
 
 `core::prefer_sorted_sweep` picks between them on size alone, so the two must
 be observationally identical -- a user must never be able to tell which ran.
-These tests pin that equivalence, including the tolerance semantics around the
-threshold and the degenerate label distributions.
+These tests pin that equivalence, including the exact inclusive comparison at
+the threshold and the degenerate label distributions.
 
 The dispatch is internal and deliberately not exposed, so the tests drive it
 by varying `n_thresholds` across the crossover rather than by forcing a path.
@@ -34,16 +34,15 @@ def _data(n_obs, seed=0, dtype=np.float64):
 
 
 def _reference(y, scores, thresholds):
-    """Tolerance-aware oracle, computed independently of the extension.
+    """Oracle computed independently of the extension.
 
-    Mirrors `core::scaled_tolerance`: an observation is predicted positive
-    when `score >= threshold - (atol + rtol * |threshold|)`.
+    An observation is predicted positive when `score >= threshold`, with the
+    threshold cast to the dtype of the scores.
     """
     out = np.empty((thresholds.size, 4), dtype=np.int64)
     y_bool = y.astype(bool)
-    for i, t in enumerate(thresholds):
-        tol = 1e-8 + 1e-5 * abs(float(t))
-        pred = scores >= (t - tol)
+    for i, t in enumerate(thresholds.astype(scores.dtype)):
+        pred = scores >= t
         out[i, 0] = np.sum(~y_bool & ~pred)  # TN
         out[i, 1] = np.sum(~y_bool & pred)  # FP
         out[i, 2] = np.sum(y_bool & ~pred)  # FN
