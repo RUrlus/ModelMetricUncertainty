@@ -48,8 +48,8 @@ def predictions(scores, thresholds):
     """Compute binary predictions from classifier scores and threshold(s).
 
     The comparison is identical to the one used by the confusion matrix
-    functions, i.e. the threshold is inclusive and floating point noise is
-    accounted for: ``yhat = scores >= threshold - (1e-8 + 1e-5 * |threshold|)``.
+    functions, i.e. the threshold is inclusive and the comparison is exact in
+    the dtype of `scores`: ``yhat = scores >= threshold``.
 
     Parameters
     ----------
